@@ -26,7 +26,7 @@
     "dist"
   ],
   "dependencies": {
-    "ws": "8.21.3",
+    "ws": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -41,6 +41,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Shujaatali786/corevelos-sdk-typescript.git"
+    "url": "git+https://github.com/Corevelos/corevelos-sdk-typescript.git"
   }
 }
