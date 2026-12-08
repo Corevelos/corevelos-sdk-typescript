@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { z } from 'zod'
-import { Billing, CorevelosClient, Hosting, Sandbox, Schedules, getLimits } from '../dist/index.js'
+import { Billing, CorevelosClient, Hosting, Sandbox, Schedules, Tenants, getLimits } from '../dist/index.js'
 
 test('creates and deletes against the public REST contract and refuses redirects', async () => {
   const calls = []
@@ -134,6 +134,129 @@ test('supports Hosting, scheduled job runs, and current limits/billing surface',
     assert.equal('wallet' in billing, false)
     assert.equal('listPayments' in billing, false)
     assert.equal(calls.length, 5)
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise(resolve => fixture.close(resolve))
+  }
+})
+
+test('supports 1.1.0 parallel retry backoff, bulk metadata ops, signed preview URLs, scoped tokens, file watch, and Tenants', async () => {
+  const now = '2026-12-08T00:00:00.000Z'
+  let createAttempts = 0
+  let lastIdempotencyKey = ''
+  const fixture = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined
+    if (req.url === '/api/v1/sandboxes' && req.method === 'POST') {
+      createAttempts += 1
+      lastIdempotencyKey = String(req.headers['idempotency-key'] ?? '')
+      if (createAttempts === 1) {
+        res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '0' }).end(JSON.stringify({
+          error: { code: 'rate_limited', message: 'Slow down' },
+        }))
+        return
+      }
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+        sandboxId: 'sbx_p2',
+        template: 'default',
+        state: 'running',
+        metadata: body.metadata ?? {},
+        startedAt: now,
+        autoPause: true,
+        autoResume: true,
+        exposure: 'restricted',
+        domain: 'sbx-p2.example.test',
+      }))
+    } else if (req.url === '/api/v1/sandboxes/bulk-kill' && req.method === 'POST') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        matched: 2, killed: 2, sandboxIds: ['sbx_a', 'sbx_b'], failed: [], dryRun: false,
+      }))
+    } else if (req.url === '/api/v1/sandboxes/summary' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        observedAt: now, running: 2, paused: 1, pausing: 0, maxActiveMachines: 50, maxPausedMachines: 200,
+        allocatedCpuMilli: 4000, allocatedMemoryMib: 4096, burnRateMicrosPerHour: 120000, tierId: 'starter', currency: 'USD',
+      }))
+    } else if (req.url?.startsWith('/api/v1/sandboxes/groups') && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        groupBy: 'run_id', observedAt: now, availableKeys: ['run_id'], totalSandboxes: 2,
+        groups: [{ groupKey: 'run_id', groupValue: 'eval-1', running: 2, paused: 0, pausing: 0, total: 2, earliestStartedAt: now, elapsedSeconds: 30, estimatedCostMicros: 500, burnRateMicrosPerHour: 120000, projectIds: ['proj_1'] }],
+      }))
+    } else if (req.url === '/api/v1/sandboxes/sbx_p2/preview-token' && req.method === 'POST') {
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+        sandboxId: 'sbx_p2', port: 3000, token: 'cvp_signed', url: 'https://api.corevelos.com/api/v1/preview/sbx_p2/3000/?token=cvp_signed',
+        expiresAt: now, exposure: 'restricted',
+      }))
+    } else if (req.url === '/api/v1/sandboxes/sbx_p2/tokens' && req.method === 'POST') {
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+        sandboxId: 'sbx_p2', token: 'cvs_scoped', scopes: ['files', 'ports'], allowedPorts: [3000], expiresAt: now,
+      }))
+    } else if (req.url?.startsWith('/api/v1/sandboxes/sbx_p2/files/watch') && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(`data: ${JSON.stringify({ type: 'ready', path: '/workspace', timestamp: now })}\n\n`)
+      res.write(`data: ${JSON.stringify({ type: 'change', event: 'write', path: '/workspace/a.ts', entryType: 'file', size: 12, timestamp: now })}\n\n`)
+      res.end()
+    } else if (req.url === '/api/v1/projects/proj_1/tenants/usr_42/quota' && req.method === 'PUT') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        projectId: 'proj_1', tenantId: 'usr_42', maxRunningSandboxes: 2, maxPausedSandboxes: 5,
+        spendCapMicros: 5000000, status: 'active', pausedReason: null, createdAt: now, updatedAt: now,
+      }))
+    } else if (req.url === '/api/v1/projects/proj_1/tenants' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        projectId: 'proj_1',
+        tenants: [{
+          projectId: 'proj_1', tenantId: 'usr_42', periodStart: now, periodEnd: now, status: 'active', pausedReason: null,
+          runningSandboxes: 1, pausedSandboxes: 0, maxRunningSandboxes: 2, maxPausedSandboxes: 5,
+          spendCapMicros: 5000000, spendMicros: 1000, remainingMicros: 4999000, currency: 'USD', byMeter: { cpu_ms: 1000 },
+        }],
+      }))
+    } else {
+      res.writeHead(404).end()
+    }
+  }).listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+  try {
+    const client = new CorevelosClient({
+      apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port,
+      apiKey: 'dummy-token',
+      retryBaseDelayMs: 10,
+      retryMaxDelayMs: 25,
+    })
+    const sb = await Sandbox.create({
+      client,
+      exposure: 'restricted',
+      autoPause: true,
+      autoResume: true,
+      idleTimeoutSeconds: 300,
+      pausedTtlSeconds: 604800,
+      metadata: { run_id: 'eval-1', tenant_id: 'usr_42' },
+    })
+    assert.equal(createAttempts, 2)
+    assert.ok(lastIdempotencyKey.length >= 8)
+    assert.equal(sb.sandboxId, 'sbx_p2')
+
+    const signedUrl = await sb.getPreviewUrl(3000, { signed: true, ttlSeconds: 900 })
+    assert.match(signedUrl, /token=cvp_signed/)
+    const scoped = await sb.createScopedToken({ scopes: ['files', 'ports'], allowedPorts: [3000] })
+    assert.equal(scoped.token, 'cvs_scoped')
+
+    const watched = []
+    for await (const ev of sb.files.watch('/workspace')) watched.push(ev)
+    assert.equal(watched.length, 2)
+    assert.equal(watched[1].type, 'change')
+
+    const summary = await Sandbox.getQuotaSummary({ client })
+    assert.equal(summary.maxActiveMachines, 50)
+    const groups = await Sandbox.listGroups({ client, groupBy: 'run_id' })
+    assert.equal(groups.groups[0]?.groupValue, 'eval-1')
+    const killed = await Sandbox.bulkKill({ client, metadata: { run_id: 'eval-1' } })
+    assert.equal(killed.killed, 2)
+
+    const tenants = new Tenants(client)
+    const quota = await tenants.upsertQuota('proj_1', 'usr_42', { maxRunningSandboxes: 2, spendCapMicros: 5000000 })
+    assert.equal(quota.maxRunningSandboxes, 2)
+    const list = await tenants.list('proj_1')
+    assert.equal(list.tenants[0]?.tenantId, 'usr_42')
   } finally {
     fixture.closeAllConnections()
     await new Promise(resolve => fixture.close(resolve))
