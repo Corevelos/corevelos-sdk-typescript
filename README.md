@@ -1,9 +1,9 @@
-# Corevelos TypeScript SDK (`@corevelos/sdk`)
+# Corevelos TypeScript SDK (`corevelos`)
 
 Official TypeScript / Node.js SDK for the Corevelos public API — hardware-isolated MicroVM sandboxes for parallel AI agent evals, RL rollouts, and multi-tenant workspaces.
 
 ```bash
-npm install @corevelos/sdk
+npm install corevelos
 ```
 
 Set `COREVELOS_API_KEY` in your environment. The default API origin is `https://api.corevelos.com`.
@@ -12,7 +12,7 @@ Pass `apiBaseUrl` or set `COREVELOS_API_URL` to target another trusted HTTPS dep
 ## Quick start
 
 ```ts
-import { Sandbox } from '@corevelos/sdk'
+import { Sandbox } from 'corevelos'
 
 const sandbox = await Sandbox.create({ metadata: { env: 'dev' } })
 try {
@@ -28,7 +28,7 @@ try {
 Share one `CorevelosClient` across parallel rollouts. Safe/idempotent requests (including `Sandbox.create`, which sends an `Idempotency-Key` automatically) retry transient `429`/`503` responses using `Retry-After` backoff:
 
 ```ts
-import { CorevelosClient, Sandbox } from '@corevelos/sdk'
+import { CorevelosClient, Sandbox } from 'corevelos'
 
 const client = new CorevelosClient()
 const runId = 'eval-2026-01'
@@ -55,7 +55,7 @@ await Sandbox.bulkKill({ client, metadata: { run_id: runId } })
 ## Multi-tenant workspaces (auto-pause, private preview URLs, scoped tokens, tenant caps)
 
 ```ts
-import { CorevelosClient, Sandbox, Tenants } from '@corevelos/sdk'
+import { CorevelosClient, Sandbox, Tenants } from 'corevelos'
 
 const client = new CorevelosClient()
 const tenants = new Tenants(client)
