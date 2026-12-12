@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-12)
+
+- Added optional `rootfsSize` parameter to `Sandbox.create(...)` (scale-up writable rootfs size in `512Mi` Kubernetes-quantity multiples up to `1Pi`, e.g. `"4Gi"`, `"20Gi"`).
+- Bundled the 10 canonical Corevelos Agent Skills (`agentskills.io`) inside `skills/` for version-pinned skill extractors, alongside standalone (`npx skills add Corevelos/skills`), CLI (`corevelos skills install`), and MCP (`SEP-2640`) channels.
+
 ## 1.1.0 (2026-12-08)
 
 - Added automatic jittered exponential backoff and `Retry-After` handling on transient `429`/`503` responses in `CorevelosClient`, plus automatic `Idempotency-Key` generation on `Sandbox.create`.

@@ -262,3 +262,55 @@ test('supports 1.1.0 parallel retry backoff, bulk metadata ops, signed preview U
     await new Promise(resolve => fixture.close(resolve))
   }
 })
+
+test('serializes rootfsSize and bundles all 10 canonical Agent Skills', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const skillsDir = fileURLToPath(new URL('../skills', import.meta.url))
+  const expected = [
+    'corevelos',
+    'corevelos-account',
+    'corevelos-automation',
+    'corevelos-evals-and-sdks',
+    'corevelos-hosting',
+    'corevelos-networking',
+    'corevelos-runtime',
+    'corevelos-self-hosting',
+    'corevelos-state',
+    'corevelos-templates',
+  ]
+  const found = readdirSync(skillsDir, { withFileTypes: true })
+    .filter(d => d.isDirectory())
+    .map(d => d.name)
+    .sort()
+  assert.deepEqual(found, expected)
+  for (const name of expected) {
+    const text = readFileSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8')
+    assert.ok(text.includes(`name: ${name}\n`), `Missing frontmatter name for ${name}`)
+  }
+
+  let receivedBody = null
+  const fixture = createServer(async (req, res) => {
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    if (req.url === '/api/v1/sandboxes' && req.method === 'POST') {
+      receivedBody = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+        sandboxId: 'sbx_disk', template: 'default', state: 'running', metadata: {}, startedAt: '2026-12-12T00:00:00.000Z',
+      }))
+    } else {
+      res.writeHead(204).end()
+    }
+  }).listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+  try {
+    const client = new CorevelosClient({ apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port, apiKey: 'dummy-token' })
+    const sb = await Sandbox.create({ client, cpu: 2000, memory: 2048, rootfsSize: '10Gi' })
+    assert.equal(receivedBody?.rootfsSize, '10Gi')
+    await sb.kill()
+    await assert.rejects(Sandbox.create({ client, rootfsSize: '300Mi' }), /512Mi/)
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise(resolve => fixture.close(resolve))
+  }
+})
