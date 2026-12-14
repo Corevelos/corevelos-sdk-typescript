@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-14)
+
+- Added `Databases` client covering all 26 Managed PostgreSQL 17 endpoints (lifecycle, credentials/rotation, auto-pause/archive, CoW & PITR branching, backups/restore, extensions, Database Studio SQL/tables/rows, metrics, and logs) plus strict IP CIDR validation and `CURATED_POSTGRES_EXTENSIONS`.
+- Expanded `Hosting` client (`get`, `delete`, `resize`, `resolveImage`, `catalog`, `deployCatalogApp`, `readPublicGitHubRepo`, `suggestPort`, custom domains, registries) and exported `RootfsSizeSchema`, `parseRootfsSizeMib`, `formatRootfsSizeMib`, and `TemplateBuildCapabilities`.
+- Fixed `Schedules` silently dropping `cpu`, `memory`, `rootfsSize`, `backend`, `idleTimeoutSeconds`, `pausedTtlSeconds`, `projectId`, `restartPolicy`, `livenessProbe`, and `autoPauseMemory`.
+- Added `'database_backup'` to `BillingResourceType` and updated bundled Agent Skills to all 11 canonical skills (including `corevelos-databases`).
+
 ## 1.2.0 (2026-12-12)
 
 - Added optional `rootfsSize` parameter to `Sandbox.create(...)` (scale-up writable rootfs size in `512Mi` Kubernetes-quantity multiples up to `1Pi`, e.g. `"4Gi"`, `"20Gi"`).

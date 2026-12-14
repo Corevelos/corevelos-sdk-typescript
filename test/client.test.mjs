@@ -263,7 +263,7 @@ test('supports 1.1.0 parallel retry backoff, bulk metadata ops, signed preview U
   }
 })
 
-test('serializes rootfsSize and bundles all 10 canonical Agent Skills', async () => {
+test('serializes rootfsSize and bundles all 11 canonical Agent Skills', async () => {
   const { readdirSync, readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const skillsDir = fileURLToPath(new URL('../skills', import.meta.url))
@@ -271,6 +271,7 @@ test('serializes rootfsSize and bundles all 10 canonical Agent Skills', async ()
     'corevelos',
     'corevelos-account',
     'corevelos-automation',
+    'corevelos-databases',
     'corevelos-evals-and-sdks',
     'corevelos-hosting',
     'corevelos-networking',
@@ -309,6 +310,83 @@ test('serializes rootfsSize and bundles all 10 canonical Agent Skills', async ()
     assert.equal(receivedBody?.rootfsSize, '10Gi')
     await sb.kill()
     await assert.rejects(Sandbox.create({ client, rootfsSize: '300Mi' }), /512Mi/)
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise(resolve => fixture.close(resolve))
+  }
+})
+
+test('supports 1.3.0 Managed PostgreSQL 17, rootfsSize helpers, and Schedules parity', async () => {
+  const { Databases, Schedules, Hosting, parseRootfsSizeMib, formatRootfsSizeMib } = await import('../dist/index.js')
+  assert.equal(parseRootfsSizeMib('10Gi'), 10240)
+  assert.equal(formatRootfsSizeMib(10240), '10Gi')
+
+  const recorded = []
+  const now = '2026-12-14T00:00:00.000Z'
+  const dbRecord = {
+    id: 'db_1234567890', subjectId: 'user_1', projectId: null, name: 'app-prod', slug: 'app-prod-123',
+    engine: 'postgres', version: '17', state: 'running', sandboxId: 'sbx_1', parentDatabaseId: null,
+    branchName: null, databaseName: 'app', username: 'corevelos_admin', cpuMilli: 1000, memoryMib: 2048,
+    storageMib: 5120, diskUsedMib: 32, autoPause: true, idleTimeoutSeconds: 300,
+    coldArchiveAfterPauseSeconds: 1800, publicAccess: true, poolingEnabled: true, ipAllowlist: [],
+    activeConnections: 0, lastActivityAt: now, lastWakeLatencyMs: null, pausedAt: null, archivedAt: null,
+    lastBackupAt: null, pitrEnabled: false, pitrEarliestAt: null, pitrLatestAt: null,
+    connection: {
+      host: 'app-prod-123.db.corevelos.com', poolerHost: 'app-prod-123-pooler.db.corevelos.com',
+      port: 5432, database: 'app', username: 'corevelos_admin', sslMode: 'require',
+      directUriMasked: 'postgresql://corevelos_admin:********@app-prod-123.db.corevelos.com:5432/app?sslmode=require',
+      poolerUriMasked: 'postgresql://corevelos_admin:********@app-prod-123-pooler.db.corevelos.com:5432/app?sslmode=require',
+    },
+    lastError: null, createdAt: now, updatedAt: now, branchCount: 0, backupConfigured: false,
+  }
+  const fixture = createServer(async (req, res) => {
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : null
+    recorded.push({ method: req.method, url: req.url, body })
+    if (req.url === '/api/v1/databases' && req.method === 'POST') {
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(dbRecord))
+    } else if (req.url === '/api/v1/databases/db_1234567890/studio/query' && req.method === 'POST') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        command: 'SELECT', columns: [{ name: 'ok', dataTypeId: 23 }], rows: [{ ok: 1 }],
+        rowCount: 1, truncated: false, durationMs: 2,
+      }))
+    } else if (req.url === '/api/v1/databases/db_1234567890' && req.method === 'DELETE') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ deleted: true, databaseId: 'db_1234567890' }))
+    } else if (req.url === '/api/v1/schedules' && req.method === 'POST') {
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+        scheduleId: 'sch_1', subjectId: 'user_1', projectId: null, name: 'nightly', cron: '0 * * * *',
+        enabled: true, sandbox: body.sandbox, job: null, nextRunAt: now, lastRunAt: null,
+        lastRunStatus: null, lastRunError: null, lastSandboxId: null, createdAt: now, updatedAt: now,
+      }))
+    } else if (req.url === '/api/v1/hosting/catalog' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([]))
+    } else {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
+    }
+  }).listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+  try {
+    const client = new CorevelosClient({ apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port, apiKey: 'dummy-token' })
+    const dbs = new Databases(client)
+    const created = await dbs.create({ name: 'app-prod', cpuMilli: 1000, memoryMib: 2048, storageMib: 5120 })
+    assert.equal(created.id, 'db_1234567890')
+    const q = await dbs.runQuery('db_1234567890', { sql: 'SELECT 1 AS ok', readOnly: true })
+    assert.equal(q.rows[0].ok, 1)
+    assert.equal((await dbs.delete('db_1234567890')).deleted, true)
+
+    const schedules = new Schedules(client)
+    await schedules.create({
+      name: 'nightly', cron: '0 * * * *',
+      sandbox: { cpu: 2000, memory: 2048, rootfsSize: '15Gi', backend: 'cubestor', idleTimeoutSeconds: 300, pausedTtlSeconds: 3600 },
+    })
+    const schReq = recorded.find(r => r.url === '/api/v1/schedules')
+    assert.equal(schReq.body.sandbox.rootfsSize, '15Gi')
+    assert.equal(schReq.body.sandbox.backend, 'cubestor')
+    assert.equal(schReq.body.sandbox.idleTimeoutSeconds, 300)
+
+    const hosting = new Hosting(client)
+    assert.deepEqual(await hosting.catalog(), [])
   } finally {
     fixture.closeAllConnections()
     await new Promise(resolve => fixture.close(resolve))
