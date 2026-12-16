@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 (2026-12-16)
+
+- Send `X-Corevelos-Client: corevelos-sdk-ts/1.3.1` and `User-Agent` headers on all API requests (`request`, `stream`, `requestBytes`, `uploadBytes`) with optional `clientTag` override on `CorevelosClientOptions`.
+
 ## 1.3.0 (2026-12-14)
 
 - Added `Databases` client covering all 26 Managed PostgreSQL 17 endpoints (lifecycle, credentials/rotation, auto-pause/archive, CoW & PITR branching, backups/restore, extensions, Database Studio SQL/tables/rows, metrics, and logs) plus strict IP CIDR validation and `CURATED_POSTGRES_EXTENSIONS`.
