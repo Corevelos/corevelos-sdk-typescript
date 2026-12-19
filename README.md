@@ -84,6 +84,25 @@ const browserToken = await sb.createScopedToken({
 })
 ```
 
+## Self-Serve BYOC Nodes
+
+```ts
+import { Byoc, CorevelosClient } from 'corevelos'
+
+const client = new CorevelosClient()
+const byoc = new Byoc(client)
+
+const summary = await byoc.summary()
+const preview = await byoc.pricingPreview({ vcpu: 8, ramGib: 32 })
+const { items: nodes } = await byoc.listNodes()
+
+const sb = await byoc.createSandbox({ nodeId: nodes[0]?.id, template: 'base' })
+const out = await byoc.runCommand(sb.sandboxId, { command: 'uname -a' })
+await byoc.writeFile(sb.sandboxId, '/workspace/hello.txt', 'hello byoc\n')
+const file = await byoc.readFile(sb.sandboxId, '/workspace/hello.txt')
+await byoc.killSandbox(sb.sandboxId)
+```
+
 ## Managed PostgreSQL 17 & App Hosting
 
 ```ts

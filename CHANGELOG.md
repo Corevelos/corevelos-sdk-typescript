@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-19)
+
+- Added `Byoc` client and customer-facing BYOC wire contract schemas covering Self-Serve BYOC Nodes (`/api/v1/byoc`): workspace summary & eligibility, flat-monthly USD pricing previews, billing settings, one-time enrollment tokens, node inventory & lifecycle (`updateNode`, `rotateNodeCredential`, `disconnectNode`, `removeNode`, `listNodeTemplates`), monthly per-node USD invoices, and reverse-tunneled BYOC sandboxes (`listSandboxes`, `createSandbox`, `getSandbox`, `runCommand`, `readFile`, `writeFile`, `pauseSandbox`, `resumeSandbox`, `killSandbox`).
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.4.0`.
+
 ## 1.3.1 (2026-12-16)
 
 - Send `X-Corevelos-Client: corevelos-sdk-ts/1.3.1` and `User-Agent` headers on all API requests (`request`, `stream`, `requestBytes`, `uploadBytes`) with optional `clientTag` override on `CorevelosClientOptions`.
