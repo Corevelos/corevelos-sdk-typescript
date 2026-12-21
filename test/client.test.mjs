@@ -263,7 +263,7 @@ test('supports 1.1.0 parallel retry backoff, bulk metadata ops, signed preview U
   }
 })
 
-test('serializes rootfsSize and bundles all 11 canonical Agent Skills', async () => {
+test('serializes rootfsSize and bundles all 13 canonical Agent Skills', async () => {
   const { readdirSync, readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const skillsDir = fileURLToPath(new URL('../skills', import.meta.url))
@@ -271,7 +271,9 @@ test('serializes rootfsSize and bundles all 11 canonical Agent Skills', async ()
     'corevelos',
     'corevelos-account',
     'corevelos-automation',
+    'corevelos-byoc',
     'corevelos-databases',
+    'corevelos-desktop',
     'corevelos-evals-and-sdks',
     'corevelos-hosting',
     'corevelos-networking',

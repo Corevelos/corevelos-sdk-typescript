@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 (2026-12-21)
+
+- Added `Hosting.previews`, `Hosting.bind`, `Hosting.unbind`, `Hosting.createClient`, `Hosting.revokeClient`, `Hosting.dnsConnect`, `Hosting.githubConnect`, and `Hosting.disconnectGitHubInstallation`.
+- Added `Sandbox.getAiGateway` and `Sandbox.setAiGateway` for desktop Auto Managed AI Gateway / BYOK toggling.
+- Updated bundled Agent Skills to all 13 canonical skills (26 files), adding `corevelos-desktop`, `corevelos-byoc`, and the `corevelos-hosting` Deploy from GitHub runbook (`references/github-deploy-workflow.md`), and fixing the network policy `inject` schema docs.
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.5.0`.
+
 ## 1.4.0 (2026-12-19)
 
 - Added `Byoc` client and customer-facing BYOC wire contract schemas covering Self-Serve BYOC Nodes (`/api/v1/byoc`): workspace summary & eligibility, flat-monthly USD pricing previews, billing settings, one-time enrollment tokens, node inventory & lifecycle (`updateNode`, `rotateNodeCredential`, `disconnectNode`, `removeNode`, `listNodeTemplates`), monthly per-node USD invoices, and reverse-tunneled BYOC sandboxes (`listSandboxes`, `createSandbox`, `getSandbox`, `runCommand`, `readFile`, `writeFile`, `pauseSandbox`, `resumeSandbox`, `killSandbox`).
