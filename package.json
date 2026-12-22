@@ -43,5 +43,25 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Corevelos/corevelos-sdk-typescript.git"
-  }
+  },
+  "homepage": "https://github.com/Corevelos/corevelos-sdk-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Corevelos/corevelos-sdk-typescript/issues"
+  },
+  "keywords": [
+    "corevelos",
+    "sdk",
+    "typescript",
+    "sandbox",
+    "microvm",
+    "kvm",
+    "ai-agents",
+    "code-interpreter",
+    "evals",
+    "rl",
+    "byoc",
+    "postgresql",
+    "hosting",
+    "agent-skills"
+  ]
 }

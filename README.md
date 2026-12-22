@@ -131,4 +131,14 @@ Or install offline via the CLI (`corevelos skills install`) or connect to Hosted
 For local source builds, run `npm ci` and `npm test`.
 Sandbox creation consumes account resources; delete disposable resources when finished.
 
+## Corevelos Ecosystem
+
+- [**Corevelos Control Plane (`Corevelos/Corevelos`)**](https://github.com/Corevelos/Corevelos) — Self-hostable Apache-2.0 REST API, web console, `/mcp`, App Hosting, and Managed PostgreSQL 17
+- [**Corevelos Runtime (`Corevelos/Corevelos-runtime`)**](https://github.com/Corevelos/Corevelos-runtime) — Hardware-isolated Linux KVM / PVM MicroVM runtime
+- [**corevelos-sdk-python**](https://github.com/Corevelos/corevelos-sdk-python) — Python SDK (`pip install corevelos`)
+- [**corevelos-cli**](https://github.com/Corevelos/corevelos-cli) — Developer CLI (`npm install -g @corevelos/cli`)
+- [**corevelos-mcp**](https://github.com/Corevelos/corevelos-mcp) — MCP server bridge (`npx -y @corevelos/mcp-server`)
+- [**skills**](https://github.com/Corevelos/skills) — Portable Agent Skills (`agentskills.io`)
+- **Cloud & Docs:** [corevelos.com](https://corevelos.com) · [CLI & SDK Docs](https://corevelos.com/docs/sdk-cli)
+
 Apache-2.0. See [SECURITY.md](SECURITY.md) to report vulnerabilities privately.
