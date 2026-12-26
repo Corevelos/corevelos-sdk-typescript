@@ -84,6 +84,37 @@ const browserToken = await sb.createScopedToken({
 })
 ```
 
+## SSH access through the Corevelos gateway
+
+Requires a deployment with the shared SSH gateway enabled and an SSH-ready template
+(see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
+
+```ts
+import { readFileSync } from 'node:fs'
+
+const sandbox = await Sandbox.create({ template: 'corevelos-ssh' })
+
+// One-time plaintext token, used as the SSH username by the returned command.
+const token = await sandbox.createSshToken({ label: 'laptop', ttlSeconds: 3600 })
+console.log(token.command) // e.g. ssh -p 2222 cvssh_...@ssh.example.com
+
+// Long-lived access with your own OpenSSH key. Username is the sandbox id.
+await sandbox.createSshKey({
+  publicKey: readFileSync(`${process.env.HOME}/.ssh/id_ed25519.pub`, 'utf8').trim(),
+  label: 'laptop',
+})
+const { items, gateway } = await sandbox.listSshKeys()
+console.log(items.map((item) => item.fingerprint), gateway)
+
+await sandbox.revokeSshToken(token.record.id)
+await sandbox.revokeAllSshKeys()
+```
+
+Methods are `createSshToken`, `listSshTokens`, `revokeSshToken`,
+`revokeAllSshTokens`, `createSshKey`, `listSshKeys`, `revokeSshKey`, and
+`revokeAllSshKeys`. Token plaintext is returned only by `createSshToken`; lists
+return metadata (and the gateway endpoint when enabled).
+
 ## Self-Serve BYOC Nodes
 
 ```ts

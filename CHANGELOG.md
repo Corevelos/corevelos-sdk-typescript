@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 (2026-12-26)
+
+- Added `Sandbox.createSshToken`, `listSshTokens`, `revokeSshToken`, `revokeAllSshTokens`, `createSshKey`, `listSshKeys`, `revokeSshKey`, and `revokeAllSshKeys` with customer-facing SSH token/key contract schemas and README examples.
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.6.0`.
+
 ## 1.5.0 (2026-12-21)
 
 - Added `Hosting.previews`, `Hosting.bind`, `Hosting.unbind`, `Hosting.createClient`, `Hosting.revokeClient`, `Hosting.dnsConnect`, `Hosting.githubConnect`, and `Hosting.disconnectGitHubInstallation`.
