@@ -86,19 +86,19 @@ const browserToken = await sb.createScopedToken({
 
 ## SSH access (direct SSH over WebSocket)
 
-Requires an SSH-ready template (see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
+Requires a template with the SSH overlay — first-party `corevelos-docker`, `corevelos-opencode`, or `corevelos-codex-cli` (see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
 SSH connects directly to the guest's `sshd` over WebSocket through CubeProxy; there is
 no shared raw-TCP gateway or token-as-username login.
 
 ```ts
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const sandbox = await Sandbox.create({ template: 'corevelos-ssh' })
+const sandbox = await Sandbox.create({ template: 'corevelos-docker' })
 
 // Short-lived ephemeral key: privateKey is returned once and never again.
 // Its public half is injected into the guest's /root/.ssh/authorized_keys.
 const token = await sandbox.createSshToken({ label: 'laptop', ttlSeconds: 3600 })
-writeFileSync('/tmp/corevelos-ssh-key', token.privateKey, { mode: 0o600 })
+writeFileSync('/tmp/corevelos-docker-key', token.privateKey, { mode: 0o600 })
 console.log(token.command) // corevelos sandbox ssh <sandboxId>
 console.log(token.host, token.port, token.username) // 8081-<sandboxId>.<domain> 443 root
 console.log(token.proxyCommand) // corevelos sandbox ssh-proxy <sandboxId>
