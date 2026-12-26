@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 (2026-12-26)
+
+- Updated SSH access contracts and `Sandbox` SSH methods for direct SSH over WebSocket to guest `sshd` through CubeProxy: `createSshToken` returns a one-time OpenSSH `privateKey` plus `host`, `port`, `username`, `proxyCommand`, and `command` (no bearer `token`); `createSshKey` returns `proxyCommand` and `command`; list responses include optional `sshAccess` (`domain`, `wsPort`, `publicPort`, `username`, `proxyCommand`) while keeping the legacy optional `gateway`.
+- Added `Sandbox.getPreviewUrls()` as an alias for `getPreviewInfo()`.
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.8.0`.
+
 ## 1.7.0 (2026-12-26)
 
 - Added the Cloud CI runners client `Ci` (`/api/v1/ci`): `overview`, `jobs`, `job`, `logs`, `publicSettings`, `updatePublicSettings`, `connectGithub`, and `disconnectGithub`, plus the CI contract schemas and types (`CiOverview`, `CiJob`, `CiJobDetail`, `CiJobLogsResponse`, `CiPublicState`, and related schemas).

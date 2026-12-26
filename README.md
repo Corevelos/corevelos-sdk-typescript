@@ -84,27 +84,35 @@ const browserToken = await sb.createScopedToken({
 })
 ```
 
-## SSH access through the Corevelos gateway
+## SSH access (direct SSH over WebSocket)
 
-Requires a deployment with the shared SSH gateway enabled and an SSH-ready template
-(see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
+Requires an SSH-ready template (see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
+SSH connects directly to the guest's `sshd` over WebSocket through CubeProxy; there is
+no shared raw-TCP gateway or token-as-username login.
 
 ```ts
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 const sandbox = await Sandbox.create({ template: 'corevelos-ssh' })
 
-// One-time plaintext token, used as the SSH username by the returned command.
+// Short-lived ephemeral key: privateKey is returned once and never again.
+// Its public half is injected into the guest's /root/.ssh/authorized_keys.
 const token = await sandbox.createSshToken({ label: 'laptop', ttlSeconds: 3600 })
-console.log(token.command) // e.g. ssh -p 2222 cvssh_...@ssh.example.com
+writeFileSync('/tmp/corevelos-ssh-key', token.privateKey, { mode: 0o600 })
+console.log(token.command) // corevelos sandbox ssh <sandboxId>
+console.log(token.host, token.port, token.username) // 8081-<sandboxId>.<domain> 443 root
+console.log(token.proxyCommand) // corevelos sandbox ssh-proxy <sandboxId>
 
-// Long-lived access with your own OpenSSH key. Username is the sandbox id.
-await sandbox.createSshKey({
+// Long-lived access with your own OpenSSH key: the public key is injected into
+// the guest's /root/.ssh/authorized_keys; the private key stays on your machine.
+const key = await sandbox.createSshKey({
   publicKey: readFileSync(`${process.env.HOME}/.ssh/id_ed25519.pub`, 'utf8').trim(),
   label: 'laptop',
 })
-const { items, gateway } = await sandbox.listSshKeys()
-console.log(items.map((item) => item.fingerprint), gateway)
+console.log(key.command) // ssh -i <your-private-key> -o ProxyCommand='corevelos sandbox ssh-proxy <sandboxId>' root@<sandboxId>
+
+const { items, sshAccess } = await sandbox.listSshKeys()
+console.log(items.map((item) => item.fingerprint), sshAccess)
 
 await sandbox.revokeSshToken(token.record.id)
 await sandbox.revokeAllSshKeys()
@@ -112,8 +120,11 @@ await sandbox.revokeAllSshKeys()
 
 Methods are `createSshToken`, `listSshTokens`, `revokeSshToken`,
 `revokeAllSshTokens`, `createSshKey`, `listSshKeys`, `revokeSshKey`, and
-`revokeAllSshKeys`. Token plaintext is returned only by `createSshToken`; lists
-return metadata (and the gateway endpoint when enabled).
+`revokeAllSshKeys`. The one-time `privateKey` is returned only by
+`createSshToken`; list calls return metadata plus the deployment's `sshAccess`
+details (`domain`, `wsPort`, `publicPort`, `username`, `proxyCommand`) when
+enabled. Revoking a grant removes its injected key from the guest's
+`authorized_keys`.
 
 ## Self-Serve BYOC Nodes
 

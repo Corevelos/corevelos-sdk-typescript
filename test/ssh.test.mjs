@@ -2,13 +2,56 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
-import { Sandbox } from '../dist/index.js'
+import {
+  CorevelosContractError,
+  Sandbox,
+} from '../dist/index.js'
+import {
+  CreateSshKeyResponseSchema,
+  CreateSshTokenResponseSchema,
+  ListSshKeysResponseSchema,
+  ListSshTokensResponseSchema,
+  SshAccessEndpointSchema,
+} from '../dist/contract/ssh.js'
 
 const NOW = '2026-12-26T00:00:00.000Z'
+const SANDBOX_ID = 'sbx_ssh'
+const HOST = `8081-${SANDBOX_ID}.ssh.example.test`
+const PROXY_COMMAND = `corevelos sandbox ssh-proxy ${SANDBOX_ID}`
 const PUBLIC_KEY =
   'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPublicKeyMaterial0000000000000000000000'
+const PRIVATE_KEY_PEM =
+  '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZS10ZXN0LWtleS1tYXRlcmlhbA==\n-----END OPENSSH PRIVATE KEY-----\n'
+const SSH_ACCESS = {
+  domain: 'ssh.example.test',
+  wsPort: 8081,
+  publicPort: 443,
+  username: 'root',
+  proxyCommand: PROXY_COMMAND,
+}
+const TOKEN_RECORD = {
+  id: 'sshtok_1',
+  sandboxId: SANDBOX_ID,
+  label: 'laptop',
+  createdAt: NOW,
+  expiresAt: NOW,
+  revokedAt: null,
+  lastUsedAt: null,
+  active: true,
+}
+const KEY_RECORD = {
+  id: 'sshkey_1',
+  sandboxId: SANDBOX_ID,
+  label: 'workstation',
+  createdAt: NOW,
+  expiresAt: null,
+  revokedAt: null,
+  lastUsedAt: null,
+  active: true,
+  fingerprint: 'SHA256:testkeyfingerprint',
+}
 
-test('SSH tokens and public keys use the sandbox SSH-gateway routes', async () => {
+test('SSH access uses direct WebSocket routes and returns one-time private keys', async () => {
   const calls = []
   const fixture = createServer(async (req, res) => {
     const chunks = []
@@ -17,67 +60,57 @@ test('SSH tokens and public keys use the sandbox SSH-gateway routes', async () =
     calls.push({ method: req.method, url: req.url, body })
     res.setHeader('content-type', 'application/json')
 
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-tokens' && req.method === 'POST') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-tokens` && req.method === 'POST') {
       res.writeHead(201).end(JSON.stringify({
-        record: {
-          id: 'sshtok_1', sandboxId: 'sbx_ssh', label: 'laptop',
-          createdAt: NOW, expiresAt: NOW, revokedAt: null, lastUsedAt: null, active: true,
-        },
-        token: 'cvssh_signed-token',
-        host: 'ssh.example.test',
-        port: 2222,
-        username: 'cvssh_signed-token',
-        command: 'ssh -p 2222 cvssh_signed-token@ssh.example.test',
+        record: TOKEN_RECORD,
+        privateKey: PRIVATE_KEY_PEM,
+        host: HOST,
+        port: 443,
+        username: 'root',
+        proxyCommand: PROXY_COMMAND,
+        command: `corevelos sandbox ssh ${SANDBOX_ID}`,
       }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-tokens' && req.method === 'GET') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-tokens` && req.method === 'GET') {
       res.writeHead(200).end(JSON.stringify({
-        items: [{
-          id: 'sshtok_1', sandboxId: 'sbx_ssh', label: 'laptop',
-          createdAt: NOW, expiresAt: NOW, revokedAt: null, lastUsedAt: NOW, active: true,
-        }],
-        gateway: { host: 'ssh.example.test', port: 2222 },
+        items: [{ ...TOKEN_RECORD, lastUsedAt: NOW }],
+        sshAccess: SSH_ACCESS,
       }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-tokens/sshtok_1' && req.method === 'DELETE') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-tokens/sshtok_1` && req.method === 'DELETE') {
       res.writeHead(200).end(JSON.stringify({ revoked: true }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-tokens' && req.method === 'DELETE') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-tokens` && req.method === 'DELETE') {
       res.writeHead(200).end(JSON.stringify({ revoked: 2 }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-keys' && req.method === 'POST') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-keys` && req.method === 'POST') {
       res.writeHead(201).end(JSON.stringify({
-        record: {
-          id: 'sshkey_1', sandboxId: 'sbx_ssh', label: 'workstation',
-          createdAt: NOW, expiresAt: null, revokedAt: null, lastUsedAt: null, active: true,
-          fingerprint: 'SHA256:testkeyfingerprint',
-        },
-        host: 'ssh.example.test',
-        port: 2222,
-        username: 'sbx_ssh',
+        record: KEY_RECORD,
+        host: HOST,
+        port: 443,
+        username: 'root',
+        proxyCommand: PROXY_COMMAND,
+        command: `ssh -i ~/.ssh/id_ed25519 -o ProxyCommand='${PROXY_COMMAND}' root@${SANDBOX_ID}`,
       }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-keys' && req.method === 'GET') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-keys` && req.method === 'GET') {
       res.writeHead(200).end(JSON.stringify({
-        items: [{
-          id: 'sshkey_1', sandboxId: 'sbx_ssh', label: 'workstation',
-          createdAt: NOW, expiresAt: null, revokedAt: null, lastUsedAt: NOW, active: true,
-          fingerprint: 'SHA256:testkeyfingerprint',
-        }],
+        items: [{ ...KEY_RECORD, lastUsedAt: NOW }],
+        // Legacy raw-TCP gateway endpoint stays optional on older deployments.
         gateway: { host: 'ssh.example.test', port: 2222 },
       }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-keys/sshkey_1' && req.method === 'DELETE') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-keys/sshkey_1` && req.method === 'DELETE') {
       res.writeHead(200).end(JSON.stringify({ revoked: true }))
       return
     }
-    if (req.url === '/api/v1/sandboxes/sbx_ssh/ssh-keys' && req.method === 'DELETE') {
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/ssh-keys` && req.method === 'DELETE') {
       res.writeHead(200).end(JSON.stringify({ revoked: 1 }))
       return
     }
@@ -86,19 +119,25 @@ test('SSH tokens and public keys use the sandbox SSH-gateway routes', async () =
   await once(fixture, 'listening')
 
   try {
-    const sandbox = Sandbox.connect('sbx_ssh', {
+    const sandbox = Sandbox.connect(SANDBOX_ID, {
       apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port,
       apiKey: 'dummy-token',
     })
 
     const token = await sandbox.createSshToken({ label: 'laptop', ttlSeconds: 120 })
-    assert.equal(token.token, 'cvssh_signed-token')
-    assert.equal(token.command, 'ssh -p 2222 cvssh_signed-token@ssh.example.test')
+    assert.equal(token.privateKey, PRIVATE_KEY_PEM)
+    assert.equal('token' in token, false)
+    assert.equal(token.host, HOST)
+    assert.equal(token.port, 443)
+    assert.equal(token.username, 'root')
+    assert.equal(token.proxyCommand, PROXY_COMMAND)
+    assert.equal(token.command, `corevelos sandbox ssh ${SANDBOX_ID}`)
     assert.equal(token.record.id, 'sshtok_1')
 
     const tokenList = await sandbox.listSshTokens()
     assert.equal(tokenList.items[0].lastUsedAt, NOW)
-    assert.deepEqual(tokenList.gateway, { host: 'ssh.example.test', port: 2222 })
+    assert.deepEqual(tokenList.sshAccess, SSH_ACCESS)
+    assert.equal(tokenList.gateway, undefined)
 
     assert.deepEqual(await sandbox.revokeSshToken('sshtok_1'), { revoked: true })
     assert.deepEqual(await sandbox.revokeAllSshTokens(), { revoked: 2 })
@@ -108,12 +147,17 @@ test('SSH tokens and public keys use the sandbox SSH-gateway routes', async () =
       label: 'workstation',
       ttlSeconds: 3600,
     })
-    assert.equal(key.username, 'sbx_ssh')
+    assert.equal(key.username, 'root')
+    assert.equal(key.host, HOST)
+    assert.equal(key.port, 443)
+    assert.equal(key.proxyCommand, PROXY_COMMAND)
+    assert.equal(key.command, `ssh -i ~/.ssh/id_ed25519 -o ProxyCommand='${PROXY_COMMAND}' root@${SANDBOX_ID}`)
     assert.equal(key.record.fingerprint, 'SHA256:testkeyfingerprint')
 
     const keyList = await sandbox.listSshKeys()
     assert.equal(keyList.items[0].fingerprint, 'SHA256:testkeyfingerprint')
     assert.deepEqual(keyList.gateway, { host: 'ssh.example.test', port: 2222 })
+    assert.equal(keyList.sshAccess, undefined)
 
     assert.deepEqual(await sandbox.revokeSshKey('sshkey_1'), { revoked: true })
     assert.deepEqual(await sandbox.revokeAllSshKeys(), { revoked: 1 })
@@ -140,4 +184,103 @@ test('SSH tokens and public keys use the sandbox SSH-gateway routes', async () =
     fixture.closeAllConnections()
     await new Promise((resolve) => fixture.close(resolve))
   }
+})
+
+test('createSshToken rejects the legacy token-only response shape', async () => {
+  const fixture = createServer((_req, res) => {
+    res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({
+      record: TOKEN_RECORD,
+      token: 'cvssh_legacy',
+      host: 'ssh.example.test',
+      port: 2222,
+      username: 'cvssh_legacy',
+      command: 'ssh -p 2222 cvssh_legacy@ssh.example.test',
+    }))
+  }).listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+
+  try {
+    const sandbox = Sandbox.connect(SANDBOX_ID, {
+      apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port,
+      apiKey: 'dummy-token',
+    })
+    await assert.rejects(
+      sandbox.createSshToken({ label: 'laptop' }),
+      (error) => error instanceof CorevelosContractError
+        && error.issues.some((issue) => issue.path.includes('privateKey')),
+    )
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise((resolve) => fixture.close(resolve))
+  }
+})
+
+test('getPreviewUrls aliases the preview-urls route and caches the domain', async () => {
+  const seen = []
+  const fixture = createServer((req, res) => {
+    seen.push(req.url)
+    if (req.url === `/api/v1/sandboxes/${SANDBOX_ID}/preview-urls`) {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        sandboxId: SANDBOX_ID,
+        domain: 'ssh.example.test',
+        exposure: 'restricted',
+      }))
+      return
+    }
+    res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: 'not_found', message: 'unknown route' } }))
+  }).listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+
+  try {
+    const sandbox = Sandbox.connect(SANDBOX_ID, {
+      apiBaseUrl: 'http://127.0.0.1:' + fixture.address().port,
+      apiKey: 'dummy-token',
+    })
+    const info = await sandbox.getPreviewUrls()
+    assert.equal(info.domain, 'ssh.example.test')
+    assert.equal(info.exposure, 'restricted')
+    assert.equal(await sandbox.getHost(3000), `3000-${SANDBOX_ID}.ssh.example.test`)
+    assert.deepEqual(seen, [`/api/v1/sandboxes/${SANDBOX_ID}/preview-urls`])
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise((resolve) => fixture.close(resolve))
+  }
+})
+
+test('SSH contract schemas require direct-WSS fields and optional sshAccess/legacy gateway', () => {
+  const access = SshAccessEndpointSchema.safeParse(SSH_ACCESS)
+  assert.equal(access.success, true)
+  assert.equal(SshAccessEndpointSchema.safeParse({ domain: 'ssh.example.test' }).success, false)
+
+  const token = {
+    record: TOKEN_RECORD,
+    privateKey: PRIVATE_KEY_PEM,
+    host: HOST,
+    port: 443,
+    username: 'root',
+    proxyCommand: PROXY_COMMAND,
+    command: `corevelos sandbox ssh ${SANDBOX_ID}`,
+  }
+  const parsedToken = CreateSshTokenResponseSchema.safeParse({ ...token, token: 'cvssh_legacy' })
+  assert.equal(parsedToken.success, true)
+  assert.equal('token' in parsedToken.data, false)
+  assert.equal(CreateSshTokenResponseSchema.safeParse({ ...token, privateKey: undefined }).success, false)
+
+  const key = {
+    record: KEY_RECORD,
+    host: HOST,
+    port: 443,
+    username: 'root',
+    proxyCommand: PROXY_COMMAND,
+    command: `ssh -i ~/.ssh/id_ed25519 -o ProxyCommand='${PROXY_COMMAND}' root@${SANDBOX_ID}`,
+  }
+  assert.equal(CreateSshKeyResponseSchema.safeParse(key).success, true)
+  const legacyKey = { record: KEY_RECORD, host: 'ssh.example.test', port: 2222, username: SANDBOX_ID }
+  assert.equal(CreateSshKeyResponseSchema.safeParse(legacyKey).success, false)
+
+  assert.equal(ListSshTokensResponseSchema.safeParse({ items: [TOKEN_RECORD], sshAccess: SSH_ACCESS }).success, true)
+  assert.equal(ListSshTokensResponseSchema.safeParse({ items: [TOKEN_RECORD] }).success, true)
+  assert.equal(ListSshTokensResponseSchema.safeParse({ items: [TOKEN_RECORD], gateway: { host: 'ssh.example.test', port: 2222 } }).success, true)
+  assert.equal(ListSshTokensResponseSchema.safeParse({ items: [TOKEN_RECORD], sshAccess: { domain: 'ssh.example.test' } }).success, false)
+  assert.equal(ListSshKeysResponseSchema.safeParse({ items: [KEY_RECORD], sshAccess: SSH_ACCESS }).success, true)
 })
