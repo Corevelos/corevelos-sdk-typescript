@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (2026-12-26)
 
 ### Added
 
 - Added `Sandbox.resize(options, signal)` for live CPU/memory scale-up on a running sandbox via `POST /api/v1/sandboxes/{sandboxId}/resize`, with `ResizeSandboxBodySchema` / `ResizeSandboxResponseSchema` and the exported `ResizeSandboxBody`, `SandboxResizeOptions`, and `ResizeSandboxResponse` types. `cpu` is in millicores (1000–64000, 1000 step) and `memory` is in MiB (128–262144, 128 step); at least one target is required and omitted dimensions are preserved. Added mock-HTTP tests and a README example.
+
+### Changed
+
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.9.0`.
 
 ## 1.8.0 (2026-12-26)
 
