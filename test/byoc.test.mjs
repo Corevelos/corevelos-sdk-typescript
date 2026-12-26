@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { test } from 'node:test'
 import { Byoc, CorevelosClient } from '../dist/index.js'
 
-test('supports 1.5.0 Self-Serve BYOC Nodes surface and sends corevelos-sdk-ts/1.9.0 header', async () => {
+test('supports 1.5.0 Self-Serve BYOC Nodes surface and sends corevelos-sdk-ts/1.9.1 header', async () => {
   const now = '2026-12-19T00:00:00.000Z'
   const pricingConfig = {
     currency: 'USD',
@@ -288,7 +288,7 @@ test('supports 1.5.0 Self-Serve BYOC Nodes surface and sends corevelos-sdk-ts/1.
     assert.equal((await byoc.disconnectNode('node_1')).status, 'disconnected')
 
     assert.ok(seenClientTags.length >= 12)
-    assert.ok(seenClientTags.every((t) => t === 'corevelos-sdk-ts/1.9.0'))
+    assert.ok(seenClientTags.every((t) => t === 'corevelos-sdk-ts/1.9.1'))
   } finally {
     fixture.closeAllConnections()
     await new Promise((resolve) => fixture.close(resolve))

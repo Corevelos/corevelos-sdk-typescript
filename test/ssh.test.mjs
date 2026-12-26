@@ -67,6 +67,7 @@ test('SSH access uses direct WebSocket routes and returns one-time private keys'
         host: HOST,
         port: 443,
         username: 'root',
+        hostKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKeyMaterial00000000000000000000',
         proxyCommand: PROXY_COMMAND,
         command: `corevelos sandbox ssh ${SANDBOX_ID}`,
       }))
@@ -93,6 +94,7 @@ test('SSH access uses direct WebSocket routes and returns one-time private keys'
         host: HOST,
         port: 443,
         username: 'root',
+        hostKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKeyMaterial00000000000000000000',
         proxyCommand: PROXY_COMMAND,
         command: `ssh -i ~/.ssh/id_ed25519 -o ProxyCommand='${PROXY_COMMAND}' root@${SANDBOX_ID}`,
       }))
@@ -130,6 +132,10 @@ test('SSH access uses direct WebSocket routes and returns one-time private keys'
     assert.equal(token.host, HOST)
     assert.equal(token.port, 443)
     assert.equal(token.username, 'root')
+    assert.equal(
+      token.hostKey,
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKeyMaterial00000000000000000000',
+    )
     assert.equal(token.proxyCommand, PROXY_COMMAND)
     assert.equal(token.command, `corevelos sandbox ssh ${SANDBOX_ID}`)
     assert.equal(token.record.id, 'sshtok_1')
@@ -148,6 +154,10 @@ test('SSH access uses direct WebSocket routes and returns one-time private keys'
       ttlSeconds: 3600,
     })
     assert.equal(key.username, 'root')
+    assert.equal(
+      key.hostKey,
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKeyMaterial00000000000000000000',
+    )
     assert.equal(key.host, HOST)
     assert.equal(key.port, 443)
     assert.equal(key.proxyCommand, PROXY_COMMAND)
