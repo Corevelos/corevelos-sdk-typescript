@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 (2026-12-26)
+
+- Added the Cloud CI runners client `Ci` (`/api/v1/ci`): `overview`, `jobs`, `job`, `logs`, `publicSettings`, `updatePublicSettings`, `connectGithub`, and `disconnectGithub`, plus the CI contract schemas and types (`CiOverview`, `CiJob`, `CiJobDetail`, `CiJobLogsResponse`, `CiPublicState`, and related schemas).
+- CI reads accept a project-bound `cv_` API key or an interactive session; connecting/disconnecting the GitHub App and updating public-repository safety settings require an interactive workspace owner/administrator session (API-key calls receive 403).
+- Bumped default `X-Corevelos-Client` / `User-Agent` header to `corevelos-sdk-ts/1.7.0`.
+
 ## 1.6.0 (2026-12-26)
 
 - Added `Sandbox.createSshToken`, `listSshTokens`, `revokeSshToken`, `revokeAllSshTokens`, `createSshKey`, `listSshKeys`, `revokeSshKey`, and `revokeAllSshKeys` with customer-facing SSH token/key contract schemas and README examples.

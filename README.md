@@ -134,6 +134,38 @@ const file = await byoc.readFile(sb.sandboxId, '/workspace/hello.txt')
 await byoc.killSandbox(sb.sandboxId)
 ```
 
+## Cloud CI runners (GitHub Actions on microVMs)
+
+Requires a deployment configured with the Corevelos CI GitHub App and a CI
+runner template. Reads work with a project-bound `cv_` API key or an interactive
+session; connecting/disconnecting GitHub and updating public-repository safety
+settings require an interactive workspace owner/administrator session.
+
+```ts
+import { Ci, CorevelosClient } from 'corevelos'
+
+const ci = new Ci(new CorevelosClient())
+
+const overview = await ci.overview()
+const jobs = await ci.jobs({ status: 'refused', repository: 'acme/app', limit: 10 })
+const detail = await ci.job(jobs.jobs[0]!.jobId)
+const logs = await ci.logs(detail.jobId)
+const safety = await ci.publicSettings()
+
+// Interactive owner/admin session only (API keys receive 403):
+const install = await ci.connectGithub() // open install.url in a browser
+await ci.updatePublicSettings({ allowPublicRepos: false, publicRepoUsers: ['octocat'] })
+await ci.disconnectGithub(4201)
+```
+
+Methods are `overview`, `jobs` (status/repository/limit/offset filters), `job`,
+`logs`, `publicSettings`, `updatePublicSettings`, `connectGithub`, and
+`disconnectGithub`. CI contract schemas and types (`CiOverview`, `CiJob`,
+`CiJobDetail`, `CiJobLogsResponse`, `CiPublicState`, ...) are exported from the
+package root. The CLI exposes the same surface as `corevelos ci *` (plus
+`corevelos ci doctor`) and can run one command in a disposable microVM with
+`corevelos run`.
+
 ## Managed PostgreSQL 17 & App Hosting
 
 ```ts
