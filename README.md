@@ -84,6 +84,36 @@ const browserToken = await sb.createScopedToken({
 })
 ```
 
+## Live CPU & memory resize
+
+Scale a running sandbox's CPU and/or memory up in place. `cpu` is a whole-vCPU
+target in millicores (1000–64000, 1000-millicore steps); `memory` is a MiB
+target (128–262144, 128-MiB steps). At least one target is required and an
+omitted dimension keeps its current allocation. Resize is scale-up only: a
+paused, busy or capacity-exhausted sandbox answers `409`, over-ceiling targets
+answer `400`, and a runtime without live resize answers `503`.
+
+```ts
+import { Sandbox } from 'corevelos'
+
+const sandbox = await Sandbox.create({ template: 'corevelos-base' })
+try {
+  // Full resize: 4 vCPUs (4000 millicores) and 8192 MiB.
+  const resized = await sandbox.resize({ cpu: 4000, memory: 8192 })
+  console.log(resized.cpuCount, resized.memoryMB) // 4 8192
+
+  // Partial resize keeps the other dimension unchanged.
+  const biggerMemory = await sandbox.resize({ memory: 16384 })
+  console.log(biggerMemory.cpuCount, biggerMemory.memoryMB)
+} finally {
+  await sandbox.kill()
+}
+```
+
+`Sandbox.resize(options, signal)` returns `{ sandboxId, cpuCount, memoryMB }`.
+The same method is available on the E2B facade and on `AsyncSandbox` in the
+Python SDK.
+
 ## SSH access (direct SSH over WebSocket)
 
 Requires a template with the SSH overlay — first-party `corevelos-docker`, `corevelos-opencode`, or `corevelos-codex-cli` (see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).

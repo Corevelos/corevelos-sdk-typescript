@@ -71,6 +71,8 @@ import {
   type ListSshTokensResponse,
   type RevokeAllSshGrantsResponse,
   type RevokeSshGrantResponse,
+  type ResizeSandboxBody,
+  type ResizeSandboxResponse,
   type SandboxBrowserTokenScope,
   type ForkSandboxResponse, type ForkSandboxBodyInput,
   CreateSnapshotResponseSchema,
@@ -84,6 +86,8 @@ import {
   PreviewUrlsResponseSchema,
   RevokeAllSshGrantsResponseSchema,
   RevokeSshGrantResponseSchema,
+  ResizeSandboxBodySchema,
+  ResizeSandboxResponseSchema,
   ResumeResponseSchema,
   RollbackResponseSchema,
   RunCodeResponseSchema,
@@ -232,6 +236,13 @@ export interface SandboxBulkKillOptions extends BulkKillSandboxesBodyInput {
   signal?: AbortSignal
 }
 
+/**
+ * Live scale-up targets for `Sandbox.resize`: `cpu` in whole-vCPU millicores
+ * (1000–64000, 1000 step) and `memory` in MiB (128–262144, 128 step). At least
+ * one target is required; an omitted dimension keeps its current allocation.
+ */
+export type SandboxResizeOptions = ResizeSandboxBody
+
 export interface SandboxListGroupsOptions extends ListSandboxGroupsQueryInput {
   client?: ClientInput
   signal?: AbortSignal
@@ -335,6 +346,27 @@ export class Sandbox {
       method: 'POST',
       path: sandboxPath(this.sandboxId, '/refresh'),
       body: extendBySeconds === undefined ? {} : { extendBySeconds },
+      signal,
+    })
+  }
+
+  /**
+   * Scale a running sandbox's CPU and memory up in place. `cpu` is a whole-vCPU
+   * target in millicores (1000–64000, 1000-millicore steps) and `memory` is a
+   * MiB target (128–262144, 128-MiB steps); at least one target is required and
+   * an omitted dimension keeps its current allocation. Scale-up only: a paused,
+   * busy, over-ceiling or capacity-exhausted sandbox answers 400/409, and a
+   * runtime without live resize answers 503.
+   */
+  async resize(
+    options: SandboxResizeOptions = {},
+    signal?: AbortSignal,
+  ): Promise<ResizeSandboxResponse> {
+    const body = ResizeSandboxBodySchema.parse(options)
+    return this.client.request(ResizeSandboxResponseSchema, {
+      method: 'POST',
+      path: sandboxPath(this.sandboxId, '/resize'),
+      body,
       signal,
     })
   }

@@ -11,7 +11,7 @@ import type { z } from 'zod'
 export { CorevelosApiError, CorevelosContractError, CorevelosClient } from './client.js'
 export type { CorevelosClientOptions } from './client.js'
 export { Sandbox } from './sandbox.js'
-export { NEVER_TIMEOUT, RootfsSizeSchema, parseRootfsSizeMib, formatRootfsSizeMib } from './contract/index.js'
+export { NEVER_TIMEOUT, RootfsSizeSchema, ResizeSandboxBodySchema, ResizeSandboxResponseSchema, parseRootfsSizeMib, formatRootfsSizeMib } from './contract/index.js'
 export { Databases, CURATED_POSTGRES_EXTENSIONS } from './databases.js'
 export type { ListDatabasesOptions } from './databases.js'
 export { Byoc } from './byoc.js'
@@ -56,6 +56,7 @@ export type {
   SandboxCreateOptions,
   SandboxListGroupsOptions,
   SandboxListOptions,
+  SandboxResizeOptions,
   RunCodeOptions,
 } from './sandbox.js'
 export { Commands, Files, Pty } from './modules.js'
@@ -120,6 +121,8 @@ export type {
   SandboxNetworkPolicyInput,
   SandboxNetworkState,
   CreateSnapshotResponse,
+  ResizeSandboxBody,
+  ResizeSandboxResponse,
   RollbackResponse,
   SnapshotListItem,
   ListSnapshotsResponse,

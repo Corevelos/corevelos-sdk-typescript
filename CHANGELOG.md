@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added `Sandbox.resize(options, signal)` for live CPU/memory scale-up on a running sandbox via `POST /api/v1/sandboxes/{sandboxId}/resize`, with `ResizeSandboxBodySchema` / `ResizeSandboxResponseSchema` and the exported `ResizeSandboxBody`, `SandboxResizeOptions`, and `ResizeSandboxResponse` types. `cpu` is in millicores (1000–64000, 1000 step) and `memory` is in MiB (128–262144, 128 step); at least one target is required and omitted dimensions are preserved. Added mock-HTTP tests and a README example.
+
 ## 1.8.0 (2026-12-26)
 
 - Updated SSH access contracts and `Sandbox` SSH methods for direct SSH over WebSocket to guest `sshd` through CubeProxy: `createSshToken` returns a one-time OpenSSH `privateKey` plus `host`, `port`, `username`, `proxyCommand`, and `command` (no bearer `token`); `createSshKey` returns `proxyCommand` and `command`; list responses include optional `sshAccess` (`domain`, `wsPort`, `publicPort`, `username`, `proxyCommand`) while keeping the legacy optional `gateway`.
