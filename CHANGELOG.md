@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.0 (2026-12-27)
+
+### Added
+
+- `Sandbox.getSshAudit(signal?)` calling `GET /api/v1/sandboxes/{sandboxId}/ssh-audit`, plus `SshAccessAuditSchema` / `SshAuthEventSchema` and exported `SshAccessAudit` / `SshAuthEvent` types (active sessions, accepted/failed counts, recent auth events, log availability, alert threshold/triggered, checkedAt).
+- Bundled `corevelos-ssh` Agent Skill (14 skills / 27 files).
+
+### Changed
+
+- SSH contract is direct-WebSocket-only: removed `SshGatewayEndpointSchema` and legacy `gateway` fields from token/key list responses; docs clarify API-provided username (`root` OSS / non-root `corevelos` managed cloud), account `.ssh/authorized_keys`, optional per-sandbox `hostKey` pinning, session-terminating revocation, expiry-only-blocks-new-logins, and paused 409 semantics.
+- Bumped default `X-Corevelos-Client` / `User-Agent` tag to `corevelos-sdk-ts/1.10.0`.
+
 ## 1.9.1 (2026-12-26)
 
 ### Added

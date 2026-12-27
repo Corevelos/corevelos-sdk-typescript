@@ -92,7 +92,7 @@ test('resizes with full and partial bodies and validates the response', async ()
     path: expectedPath,
     body: { cpu: 4000, memory: 8192 },
     authorization: `Bearer ${API_KEY}`,
-    clientTag: 'corevelos-sdk-ts/1.9.1',
+    clientTag: 'corevelos-sdk-ts/1.10.0',
   })
 
   const cpuOnly = await sandbox.resize({ cpu: 2000 })

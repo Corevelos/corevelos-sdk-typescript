@@ -260,7 +260,7 @@ function sessionCi() {
   return new Ci(new CorevelosClient({ apiBaseUrl: baseUrl, apiKey: SESSION_TOKEN }))
 }
 
-test('supports 1.7.0 Cloud CI runners reads and sends corevelos-sdk-ts/1.9.1 headers', async () => {
+test('supports 1.7.0 Cloud CI runners reads and sends corevelos-sdk-ts/1.10.0 headers', async () => {
   const ci = keyCi()
 
   const info = await ci.overview()
@@ -325,7 +325,7 @@ test('supports 1.7.0 Cloud CI runners reads and sends corevelos-sdk-ts/1.9.1 hea
   )
 
   assert.ok(seenTags.length > 0)
-  assert.ok(seenTags.every((tag) => tag === 'corevelos-sdk-ts/1.9.1'))
+  assert.ok(seenTags.every((tag) => tag === 'corevelos-sdk-ts/1.10.0'))
   assert.ok(seenAuth.includes(API_KEY))
 })
 
@@ -373,5 +373,5 @@ test('requires an interactive session for CI public-settings updates and GitHub 
     () => session.disconnectGithub(INSTALLATION_ID),
     (error) => error instanceof CorevelosApiError && error.status === 404,
   )
-  assert.ok(seenTags.some((tag) => tag === 'corevelos-sdk-ts/1.9.1'))
+  assert.ok(seenTags.some((tag) => tag === 'corevelos-sdk-ts/1.10.0'))
 })
