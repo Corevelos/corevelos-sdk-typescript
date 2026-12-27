@@ -117,8 +117,9 @@ Python SDK.
 ## SSH access (direct SSH over WebSocket)
 
 Requires a template with the SSH overlay — first-party `corevelos-docker`, `corevelos-opencode`, or `corevelos-codex-cli` (see the [SSH Access guide](https://github.com/Corevelos/Corevelos/blob/main/docs/ssh.md)).
-SSH connects directly to the guest's `sshd` over WebSocket through CubeProxy; there is
-no shared raw-TCP gateway or token-as-username login.
+SSH connects directly to the guest's `sshd` over WebSocket through CubeProxy
+(`wss://8081-<sandboxId>.<domain>`). Direct WebSocket is the only SSH access
+path: there is no shared raw-TCP gateway and no token-as-username login.
 
 ```ts
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -126,35 +127,56 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const sandbox = await Sandbox.create({ template: 'corevelos-docker' })
 
 // Short-lived ephemeral key: privateKey is returned once and never again.
-// Its public half is injected into the guest's /root/.ssh/authorized_keys.
+// Its public half is written to the guest account's .ssh/authorized_keys.
 const token = await sandbox.createSshToken({ label: 'laptop', ttlSeconds: 3600 })
 writeFileSync('/tmp/corevelos-docker-key', token.privateKey, { mode: 0o600 })
 console.log(token.command) // corevelos sandbox ssh <sandboxId>
-console.log(token.host, token.port, token.username) // 8081-<sandboxId>.<domain> 443 root
+console.log(token.host, token.port, token.username) // 8081-<sandboxId>.<domain> 443 <username from API>
 console.log(token.proxyCommand) // corevelos sandbox ssh-proxy <sandboxId>
+console.log(token.hostKey) // ssh-ed25519 ... per-sandbox host key; pin it in known_hosts
 
-// Long-lived access with your own OpenSSH key: the public key is injected into
-// the guest's /root/.ssh/authorized_keys; the private key stays on your machine.
+// Long-lived access with your own OpenSSH key: the public key is written to
+// the guest account's .ssh/authorized_keys; the private key stays on your machine.
 const key = await sandbox.createSshKey({
   publicKey: readFileSync(`${process.env.HOME}/.ssh/id_ed25519.pub`, 'utf8').trim(),
   label: 'laptop',
 })
-console.log(key.command) // ssh -i <your-private-key> -o ProxyCommand='corevelos sandbox ssh-proxy <sandboxId>' root@<sandboxId>
+console.log(key.command) // ssh -i <your-private-key> -o ProxyCommand='corevelos sandbox ssh-proxy <sandboxId>' <username>@<sandboxId>
 
 const { items, sshAccess } = await sandbox.listSshKeys()
 console.log(items.map((item) => item.fingerprint), sshAccess)
+
+const audit = await sandbox.getSshAudit()
+console.log(audit.activeSessions, audit.recent, audit.alert)
 
 await sandbox.revokeSshToken(token.record.id)
 await sandbox.revokeAllSshKeys()
 ```
 
+The guest SSH account is the `username` returned by the API (and echoed in
+`sshAccess`): `root` in OSS root mode, or the non-root `corevelos` account on
+managed cloud. In non-root mode the account is provisioned in the guest on the
+first grant with passwordless sudo, keys live in that account's
+`.ssh/authorized_keys`, and root key login is disabled. The first grant on a
+sandbox rotates a per-sandbox SSH host key and returns it as `hostKey`; pin it
+in `known_hosts` (for example `StrictHostKeyChecking=yes`) instead of trusting
+a template snapshot key.
+
 Methods are `createSshToken`, `listSshTokens`, `revokeSshToken`,
 `revokeAllSshTokens`, `createSshKey`, `listSshKeys`, `revokeSshKey`, and
-`revokeAllSshKeys`. The one-time `privateKey` is returned only by
-`createSshToken`; list calls return metadata plus the deployment's `sshAccess`
-details (`domain`, `wsPort`, `publicPort`, `username`, `proxyCommand`) when
-enabled. Revoking a grant removes its injected key from the guest's
-`authorized_keys`.
+`revokeAllSshKeys`, plus `getSshAudit` (GET `/ssh-audit`). The one-time
+`privateKey` is returned only by `createSshToken`; list calls return metadata
+plus the deployment's direct-WSS `sshAccess` details (`domain`, `wsPort`,
+`publicPort`, `username`, `proxyCommand`) when enabled, and never a `gateway`
+endpoint. Revoking a grant removes its keys from the guest account's
+`authorized_keys` **and** terminates the sandbox's active guest `sshd`
+sessions, ending both new and open SSH access; revoking while the sandbox is
+paused returns `409` until it is resumed. Expiry (token TTL or an optional key
+TTL) only blocks new logins and does not terminate an already-open session.
+`getSshAudit` is read-only and returns active session counts, recent
+accepted/failed login events, and the failed-login alert state
+(`logAvailable: false` when the guest auth log cannot be read); it requires a
+running sandbox and returns `409` while paused.
 
 ## Self-Serve BYOC Nodes
 
